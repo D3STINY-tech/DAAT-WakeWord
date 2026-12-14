@@ -29,7 +29,51 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+      
+name: Build DAAT WakeWord APK
 
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/**'
+      - 'wakeword/**'
+      - '.github/workflows/apk.yml'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+    
+      - name: Setup gradle.properties for CI
+        run: cp gradle.properties.ci gradle.properties
+        
+      - name: Build Android APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --stacktrace --info --warning-mode all
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          
       - name: Build Android APK
         run: |
           chmod +x gradlew
