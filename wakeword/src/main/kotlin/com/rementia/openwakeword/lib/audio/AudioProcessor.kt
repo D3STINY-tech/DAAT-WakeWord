@@ -34,8 +34,10 @@ internal class AudioProcessor(
     private var featureBuffer: Array<FloatArray>? = null
     private val rawDataBuffer = ArrayDeque<Float>(SAMPLE_RATE * 10)
     private var rawDataRemainder = floatArrayOf()
+
     private var melSpectrogramBuffer: Array<FloatArray> =
         Array(WINDOW_SIZE) { FloatArray(MEL_SPEC_FRAMES) { 1.0f } }
+
     private var accumulatedSamples = 0
 
     init {
@@ -54,20 +56,27 @@ internal class AudioProcessor(
         streamingFeatures(audioBuffer)
         val features = getFeatures(16, -1)
         val score = modelRunner.predictWakeWord(features)
-        Log.d(TAG, "Wake word prediction score: ${String.format("%.5f", score)}")
+
+        Log.d(
+            TAG,
+            "Wake word prediction score: ${String.format("%.5f", score)}"
+        )
+
         return score
     }
 
     private fun streamingFeatures(audioBuffer: FloatArray): Int {
         var processedSamples = 0
-        accumulatedSamples = 0
         var buffer = audioBuffer
 
+        // Keep any incomplete audio samples for the next recording read.
         if (rawDataRemainder.isNotEmpty()) {
             buffer = rawDataRemainder + audioBuffer
             rawDataRemainder = floatArrayOf()
         }
 
+        // accumulatedSamples must persist between calls.
+        // Do not reset it here: Android may return fewer than 1280 samples.
         if (accumulatedSamples + buffer.size >= N_PREPARED_SAMPLES) {
             val remainder =
                 (accumulatedSamples + buffer.size) % N_PREPARED_SAMPLES
@@ -75,8 +84,10 @@ internal class AudioProcessor(
             if (remainder != 0) {
                 val evenChunks =
                     buffer.copyOfRange(0, buffer.size - remainder)
+
                 bufferRawData(evenChunks)
                 accumulatedSamples += evenChunks.size
+
                 rawDataRemainder =
                     buffer.copyOfRange(buffer.size - remainder, buffer.size)
             } else {
@@ -89,7 +100,8 @@ internal class AudioProcessor(
             bufferRawData(buffer)
         }
 
-        if (accumulatedSamples >= N_PREPARED_SAMPLES &&
+        if (
+            accumulatedSamples >= N_PREPARED_SAMPLES &&
             accumulatedSamples % N_PREPARED_SAMPLES == 0
         ) {
             streamingMelSpectrogram(accumulatedSamples)
@@ -100,7 +112,9 @@ internal class AudioProcessor(
                 }
             }
 
-            for (i in (accumulatedSamples / N_PREPARED_SAMPLES) - 1 downTo 0) {
+            for (
+                i in (accumulatedSamples / N_PREPARED_SAMPLES) - 1 downTo 0
+            ) {
                 val ndx =
                     if (i == 0) melSpectrogramBuffer.size
                     else melSpectrogramBuffer.size - 8 * i
@@ -123,6 +137,8 @@ internal class AudioProcessor(
             }
 
             processedSamples = accumulatedSamples
+
+            // Reset only after a complete audio window is processed.
             accumulatedSamples = 0
         }
 
@@ -184,6 +200,7 @@ internal class AudioProcessor(
         }
 
         val features = buffer.sliceArray(startIndex until endIndex)
+
         return arrayOf(features)
     }
 
@@ -197,6 +214,7 @@ internal class AudioProcessor(
 
         for (i in 0..spec.size - windowSize step stepSize) {
             val window = spec.sliceArray(i until i + windowSize)
+
             if (window.size == windowSize) {
                 windows.add(window)
             }
